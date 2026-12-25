@@ -1,0 +1,18 @@
+filebeat.inputs:
+  - type: filestream
+    id: storex-filestream-id
+    enabled: true
+    paths:
+      - /var/log/storex/storex.log
+    fields:
+      app_name: storex-backend
+    fields_under_root: true
+
+# Tắt ILM mặc định để đặt tên index rõ ràng, dễ kiểm tra trên Kibana
+setup.ilm.enabled: false
+setup.template.name: "storex-filebeat"
+setup.template.pattern: "storex-filebeat-*"
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  index: "storex-filebeat-%{+yyyy.MM.dd}"

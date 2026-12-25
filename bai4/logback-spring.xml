@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- Lấy tên service từ spring.application.name để khớp với Bài tập 3 (app_name) -->
+    <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="storex-service"/>
+
+    <!-- Appender Console phục vụ theo dõi local -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 1. Appender TCP kết nối tới Logstash -->
+    <appender name="LOGSTASH_TCP" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <destination>logstash:5000</destination>
+        <!-- Thời gian chờ kết nối lại khi Logstash quá tải/mất kết nối -->
+        <reconnectionDelay>5 second</reconnectionDelay>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <!-- Đính kèm trường app_name vào JSON cho Bài tập 3 -->
+            <customFields>{"app_name":"${APP_NAME}"}</customFields>
+        </encoder>
+    </appender>
+
+    <!-- 2. Bọc LOGSTASH_TCP trong AsyncAppender của Logback -->
+    <appender name="ASYNC_LOGSTASH" class="ch.qos.logback.classic.AsyncAppender">
+        <!-- Tăng kích thước hàng đợi đệm (mặc định 256 -> 16384) để chịu tải đợt Sale -->
+        <queueSize>16384</queueSize>
+        <!-- 0: Không tự động hủy INFO/DEBUG khi queue đầy 80%; chỉ bỏ khi đạt 100% -->
+        <discardingThreshold>0</discardingThreshold>
+        <!-- QUAN TRỌNG: Không bao giờ block luồng chính của Spring Boot kể cả khi queue đầy -->
+        <neverBlock>true</neverBlock>
+        <!-- Không lấy caller data (line number) để tăng tốc độ đẩy vào queue -->
+        <includeCallerData>false</includeCallerData>
+        <!-- Thời gian tối đa chờ xả hết log trong queue khi tắt ứng dụng (ms) -->
+        <maxFlushTime>5000</maxFlushTime>
+
+        <!-- Tham chiếu tới Appender TCP bên trên -->
+        <appender-ref ref="LOGSTASH_TCP" />
+    </appender>
+
+    <!-- Root logger chỉ gọi qua ASYNC_LOGSTASH, KHÔNG gọi trực tiếp LOGSTASH_TCP -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE" />
+        <appender-ref ref="ASYNC_LOGSTASH" />
+    </root>
+</configuration>
